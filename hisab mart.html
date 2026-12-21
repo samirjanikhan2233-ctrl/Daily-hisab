@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#104C3A">
+<title>HISABMART</title>
+<style>
+:root{--g:#104C3A;--y:#D6AC55;--bg:#f3f6f3;--t:#17201c}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--t)}
+#top{position:sticky;top:0;z-index:5}
+header{background:var(--g);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px}
+header svg{width:38px;height:38px}header b{font-size:19px;letter-spacing:.6px}header small{display:block;color:var(--y);font-size:11px}
+nav{display:flex;overflow-x:auto;background:#0c3a2c}
+nav a{color:#cfe3da;padding:11px 14px;white-space:nowrap;border-bottom:3px solid transparent}nav a.on{color:var(--y);border-color:var(--y);font-weight:600}
+main{padding:12px;max-width:900px;margin:auto}
+h3{margin:16px 0 6px;color:var(--g)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:#fff;border-radius:10px;padding:12px;border:1px solid #e1e7e3;margin-bottom:8px}
+.stat{border-left:4px solid var(--y)}.stat b{display:block;font-size:20px;color:var(--g);margin-top:2px}.stat span{font-size:12px;color:#5b6a63}
+input,select,button,.btn{font:inherit;padding:10px;border:1px solid #c9d3cd;border-radius:8px;width:100%;margin:4px 0;background:#fff;display:block}
+button{background:var(--g);color:#fff;border:0;font-weight:600}button.gold{background:var(--y);color:#17201c}button.line{background:#fff;color:var(--g);border:1px solid var(--g)}button.sm,.btn{width:auto;padding:7px 12px;display:inline-block;margin:2px}
+.btn{background:#fff;border:1px solid var(--g);color:var(--g);cursor:pointer}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef1ee}.row>div{flex:1;min-width:0}.row input{margin:0}
+.row img,.ph{width:46px;height:46px;border-radius:8px;object-fit:cover;background:#e8eee9;display:flex;align-items:center;justify-content:center;flex:none}
+small{color:#5b6a63}.neg,.low{color:#b3261e}.low{font-weight:700}.pos{color:#0a7a4b}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;text-align:left;border-bottom:1px solid #eef1ee}
+dialog{border:0;border-radius:12px;width:min(94vw,460px);padding:16px;max-height:92vh}dialog::backdrop{background:#0008}
+#sv{width:100%;border-radius:8px;background:#000}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#17201c;color:#fff;padding:10px 16px;border-radius:20px;display:none;z-index:99;max-width:90vw;text-align:center}
+#lock{position:fixed;inset:0;background:var(--g);z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;padding:30px}
+#lock svg{width:96px;height:96px}#lock small{color:var(--y)}#lock input{max-width:240px;text-align:center}
+</style></head><body>
+<div id="lock"></div>
+<div id="top"><header><span id="lg"></span><div><b id="bn">HISABMART</b><small>Your Business. Your Control.</small></div></header><nav id="nav"></nav></div>
+<main id="app"></main>
+<dialog id="m"></dialog>
+<dialog id="sc"><video id="sv" playsinline muted></video><button class="line" id="sx">Close scanner</button></dialog>
+<div id="toast"></div>
+<script>
+const LOGO='<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#104C3A"/><path d="M14 27h36l-4 20a4 4 0 0 1-4 3H22a4 4 0 0 1-4-3z" fill="#D6AC55"/><path d="M22 27l7-11M42 27l-7-11" stroke="#D6AC55" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M24 44V37M32 44V33M40 44V39" stroke="#104C3A" stroke-width="3.5" stroke-linecap="round"/></svg>';
+const $=s=>document.querySelector(s),sum=(a,k)=>a.reduce((q,x)=>q+(+x[k]||0),0),r2=n=>Math.round(n*100)/100;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),today=()=>ymd(new Date());
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const fmt=n=>'AED '+(+n||0).toLocaleString('en-AE',{minimumFractionDigits:2,maximumFractionDigits:2});
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3200)}
+const K='hisabmart_v1';let db=load(),view='dash',cart=[],tmpImg='',_after=null;
+function migrate(){const d={p:[],pu:[],s:[],e:[],a:[],sa:[],set:{name:'HISABMART',pin:''}};let n=0;
+ for(const k of Object.keys(localStorage)){if(k.startsWith('hisabmart'))continue;
+  try{const v=JSON.parse(localStorage.getItem(k));const arr=Array.isArray(v)?v:(v&&typeof v=='object'?Object.values(v).find(Array.isArray):null);
+   (arr||[]).forEach(x=>{if(x&&typeof x=='object'&&+x.amount>0){const ex=/exp|kharch|out|debit|spent/i.test(JSON.stringify(x.type||x.kind||''));n++;
+    const o={id:uid(),date:String(x.date||today()).slice(0,10),amt:+x.amount,note:x.note||x.description||x.title||x.name||'Imported from Daily Hisab',ts:0};
+    if(ex){o.cat=['Rent','Electricity','Salaries','Transport','Maintenance'].includes(x.category)?x.category:'Other expenses';d.e.push(o)}else d.a.push(o)}})}catch(e){}}
+ d.imported=n;return d}
+function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.p)return d}catch(e){}const d=migrate();try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}return d}
+function save(){try{localStorage.setItem(K,JSON.stringify(db));return 1}catch(e){toast('Storage full. Download a backup and remove large product photos.');return 0}}
+const P=id=>db.p.find(x=>x.id===id),img=p=>p&&p.img?`<img src="${p.img}">`:'<span class="ph">📦</span>';
+function calc(f,t){const r=x=>x.date>=f&&x.date<=t,s=db.s.filter(r),pu=db.pu.filter(r),e=db.e.filter(r),a=db.a.filter(r);
+ const sales=sum(s,'total'),cogs=s.reduce((q,x)=>q+x.cost*x.qty,0),exp=sum(e,'amt'),inc=sum(a,'amt');
+ return{s,pu,e,a,sales,cogs,exp,inc,purch:sum(pu,'total'),gross:sales-cogs,net:sales-cogs+inc-exp,stockVal:db.p.reduce((q,p)=>q+p.qty*p.cost,0)}}
+function recs(){const r=[];
+ db.s.forEach(x=>r.push({d:x.date,ts:x.ts,t:'Sale',n:`${x.name} × ${x.qty}`,a:x.total,s:1}));
+ db.pu.forEach(x=>r.push({d:x.date,ts:x.ts,t:'Purchase',n:`${x.name} × ${x.qty} · ${x.sup||'-'} · ${x.status}`,a:x.total,s:-1}));
+ db.e.forEach(x=>r.push({d:x.date,ts:x.ts,t:'Expense',n:x.cat+(x.note?': '+x.note:''),a:x.amt,s:-1,del:['e',x.id]}));
+ db.a.forEach(x=>r.push({d:x.date,ts:x.ts,t:'Income adj.',n:x.note,a:x.amt,s:1,del:['a',x.id]}));
+ db.sa.forEach(x=>r.push({d:x.date,ts:x.ts,t:'Stock adj.',n:`${x.name}: ${x.diff>0?'+':''}${x.diff} (${x.why})`,a:0,s:0}));
+ return r.sort((a,b)=>b.d>a.d?1:b.d<a.d?-1:(b.ts||0)-(a.ts||0))}
+const rrow=x=>`<div class="row"><div>${esc(x.n)}<br><small>${x.d} · ${x.t}</small></div><b class="${x.s>0?'pos':x.s<0?'neg':''}">${x.s?(x.s>0?'+':'−')+fmt(x.a):'—'}</b>${x.del?`<button class="sm line" onclick="del('${x.del[0]}','${x.del[1]}')">✕</button>`:''}</div>`;
+function del(k,id){if(!confirm('Delete this entry?'))return;db[k]=db[k].filter(x=>x.id!==id);save();go(view)}
+function openM(h){$('#m').innerHTML=h;$('#m').showModal()}function closeM(){$('#m').close()}
+const NAV=[['dash','Dashboard'],['stock','Stock Management'],['pos','Sell / POS'],['buy','Purchases'],['exp','Expenses'],['rec','Records'],['rep','Reports'],['set','Settings']];
+function go(v){view=v;$('#nav').innerHTML=NAV.map(([k,l])=>`<a class="${k==v?'on':''}" onclick="go('${k}')">${l}</a>`).join('');$('#app').innerHTML=V[v]();if(I[v])I[v]();scrollTo(0,0)}
+const V={},I={};
+V.dash=()=>{const t=today(),m=t.slice(0,8)+'01',A=calc('0000-01-01','9999-12-31'),D=calc(t,t),M=calc(m,t),low=db.p.filter(p=>p.qty<=p.min);
+ const st=(l,v,c='')=>`<div class="card stat"><span>${l}</span><b class="${c}">${v}</b></div>`;
+ const sr=(l,c)=>`<tr><td>${l}</td><td>${fmt(c.sales)}</td><td>${fmt(c.exp)}</td><td class="${c.net<0?'neg':'pos'}">${fmt(c.net)}</td></tr>`;
+ return `<div class="grid">${st('Total sales',fmt(A.sales))}${st('Total purchases',fmt(A.purch))}${st('Total expenses',fmt(A.exp))}${st('Net profit',fmt(A.net),A.net<0?'neg':'pos')}${st('Total products',db.p.length)}${st('Available stock',sum(db.p,'qty')+' units')}</div>
+ <h3>Daily and monthly summary</h3><div class="card"><table><tr><th></th><th>Sales</th><th>Expenses</th><th>Net</th></tr>${sr('Today',D)}${sr('This month',M)}</table></div>
+ <h3>Low stock alerts</h3><div class="card">${low.length?low.map(p=>`<div class="row">${img(p)}<div>${esc(p.name)}<br><small>Minimum ${p.min} ${esc(p.unit)}</small></div><span class="low">${p.qty} ${esc(p.unit)}</span></div>`).join(''):'<small>No low stock items.</small>'}</div>
+ <h3>Recent transactions</h3><div class="card">${recs().slice(0,8).map(rrow).join('')||'<small>No transactions yet. Add products, then record a purchase or sale.</small>'}</div>`};
+/* ---------- products ---------- */
+V.stock=()=>`<div class="row"><input id="q" placeholder="Search name or barcode" oninput="stockList()"><button class="sm gold" onclick="scan(c=>{$('#q').value=c;stockList()})">Scan</button></div><button onclick="pForm()">+ Add product</button><div class="card" id="sl"></div>`;
+I.stock=()=>stockList();
+function stockList(){const q=($('#q').value||'').toLowerCase(),l=db.p.filter(p=>(p.name+p.bc+p.cat).toLowerCase().includes(q));
+ $('#sl').innerHTML=l.map(p=>`<div class="row">${img(p)}<div><b>${esc(p.name)}</b><br><small>${esc(p.bc||'no barcode')} · ${esc(p.cat)}<br>Cost ${fmt(p.cost)} · Price ${fmt(p.price)}</small></div><div style="flex:none;text-align:right" class="${p.qty<=p.min?'low':''}">${p.qty} ${esc(p.unit)}<br><button class="sm line" onclick="pForm('${p.id}')">Edit</button></div></div>`).join('')||'<small>No products found.</small>'}
+function pForm(id,after,bc0){const p=P(id)||{name:'',bc:bc0||'',cat:'',cost:'',price:'',qty:'',unit:'pcs',min:5,img:''};tmpImg=p.img||'';_after=after||null;
+ openM(`<h3>${id?'Edit':'Add'} product</h3><div class="row"><span class="ph" id="pv">${tmpImg?`<img src="${tmpImg}" width="46" height="46">`:'📦'}</span><div><label class="btn">📷 Take photo<input hidden type="file" accept="image/*" capture="environment" onchange="pick(this)"></label><label class="btn">🖼 Upload<input hidden type="file" accept="image/*" onchange="pick(this)"></label></div></div>
+ <input id="fn" placeholder="Product name" value="${esc(p.name)}">
+ <div class="row"><input id="fb" placeholder="Barcode" inputmode="numeric" value="${esc(p.bc)}"><button class="gold sm" onclick="scan(c=>$('#fb').value=c)">Scan</button></div>
+ <input id="fc" placeholder="Category" value="${esc(p.cat)}">
+ <div class="grid2"><input id="fp" type="number" step="any" min="0" placeholder="Purchase price" value="${p.cost}"><input id="fs" type="number" step="any" min="0" placeholder="Selling price" value="${p.price}"></div>
+ <div class="grid2"><input id="fq" type="number" step="any" min="0" placeholder="Quantity" value="${p.qty}"><input id="fu" placeholder="Unit (pcs, kg)" value="${esc(p.unit)}"></div>
+ <input id="fm" type="number" min="0" placeholder="Minimum stock alert" value="${p.min}">
+ <button onclick="pSave('${id||''}')">Save product</button><button class="line" onclick="closeM()">Cancel</button>`)}
+function pick(inp){const f=inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,240/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);tmpImg=c.toDataURL('image/jpeg',.7);$('#pv').innerHTML=`<img src="${tmpImg}" width="46" height="46">`};i.onerror=()=>toast('Could not read this image');i.src=fr.result};fr.readAsDataURL(f)}
+function pSave(id){const g=s=>$(s).value.trim(),n=s=>parseFloat($(s).value);
+ const o={name:g('#fn'),bc:g('#fb'),cat:g('#fc')||'General',cost:n('#fp'),price:n('#fs'),qty:n('#fq')||0,unit:g('#fu')||'pcs',min:n('#fm')||0,img:tmpImg};
+ if(!o.name)return toast('Enter the product name');
+ if(!(o.cost>=0)||!(o.price>=0)||!(o.qty>=0))return toast('Enter valid prices and quantity');
+ if(o.bc){const d=db.p.find(x=>x.bc===o.bc&&x.id!==id);if(d)return toast('Barcode already belongs to: '+d.name)}
+ if(id){const p=P(id),diff=r2(o.qty-p.qty);Object.assign(p,o);if(diff)db.sa.push({id:uid(),date:today(),ts:Date.now(),pid:id,name:o.name,diff,why:'manual edit'})}
+ else{id=uid();db.p.push({id,...o});if(o.qty>0)db.sa.push({id:uid(),date:today(),ts:Date.now(),pid:id,name:o.name,diff:o.qty,why:'opening stock'})}
+ if(!save())return;closeM();if(_after)_after(id);else go(view)}
+/* ---------- scanner ---------- */
+async function scan(cb){if(!('BarcodeDetector' in window))return toast('Camera scanning needs Chrome on Android over https. You can type the barcode instead.');
+ let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return toast('Camera not allowed. Allow camera access or type the barcode.')}
+ const d=$('#sc'),v=$('#sv');let on=1;v.srcObject=st;d.onclose=()=>{on=0;st.getTracks().forEach(t=>t.stop())};$('#sx').onclick=()=>d.close();d.showModal();v.play().catch(()=>{});
+ const det=new BarcodeDetector();(async()=>{while(on){try{const r=await det.detect(v);if(r.length){const c=r[0].rawValue;d.close();cb(c);return}}catch(e){}await new Promise(r=>setTimeout(r,250))}})()}
+/* ---------- POS ---------- */
+V.pos=()=>`<div class="row"><input id="pq" placeholder="Search product or barcode" oninput="posSearch()" onkeydown="if(event.key=='Enter')posEnter()"><button class="sm gold" onclick="scan(c=>{$('#pq').value=c;posEnter()})">Scan</button></div><div class="card" id="pr"></div><h3>Cart</h3><div class="card" id="ct"></div>`;
+I.pos=()=>{posSearch();cartDraw()};
+function posSearch(){const q=$('#pq').value.toLowerCase().trim();$('#pr').innerHTML=q?(db.p.filter(p=>(p.name+' '+p.bc).toLowerCase().includes(q)).slice(0,8).map(p=>`<div class="row" onclick="posAdd('${p.id}')">${img(p)}<div>${esc(p.name)}<br><small>${esc(p.bc)}</small></div><div>${fmt(p.price)}<br><small>${p.qty} ${esc(p.unit)}</small></div></div>`).join('')||'<small>No match.</small>'):'<small>Type a name or barcode, or scan.</small>'}
+function posEnter(){const q=$('#pq').value.trim(),p=db.p.find(x=>x.bc&&x.bc===q);if(p){posAdd(p.id);$('#pq').value='';posSearch()}else posSearch()}
+function posAdd(id){const p=P(id),l=cart.find(x=>x.id==id);if(l?l.qty+1>p.qty:p.qty<1)return toast('Not enough stock for '+p.name);l?l.qty++:cart.push({id,qty:1});cartDraw()}
+function cartDraw(){const sub=r2(cart.reduce((q,l)=>q+P(l.id).price*l.qty,0)),d=Math.min(sub,Math.max(0,parseFloat($('#dc')?.value)||0));
+ $('#ct').innerHTML=(cart.map((l,i)=>{const p=P(l.id);return `<div class="row">${img(p)}<div>${esc(p.name)}<br><small>${fmt(p.price)} · stock ${p.qty}</small></div><input type="number" min="1" step="any" style="width:70px" value="${l.qty}" onchange="cart[${i}].qty=parseFloat(this.value)||0;cartDraw()"><button class="sm line" onclick="cart.splice(${i},1);cartDraw()">✕</button></div>`}).join('')||'<small>Cart is empty.</small>')+
+ `<div class="row"><div>Subtotal</div><b>${fmt(sub)}</b></div><div class="row"><div>Discount (AED)</div><input id="dc" type="number" min="0" step="any" style="width:110px" value="${d||''}" onchange="cartDraw()"></div><div class="row"><div><b>Final amount</b></div><b style="font-size:20px">${fmt(sub-d)}</b></div><button onclick="checkout()" ${cart.length?'':'disabled'}>Complete sale</button>`}
+let busy=0;function checkout(){if(busy||!cart.length)return;
+ for(const l of cart){if(!(l.qty>0))return toast('Quantity must be above zero');if(l.qty>P(l.id).qty)return toast('Not enough stock: '+P(l.id).name)}
+ busy=1;const sub=cart.reduce((q,l)=>q+P(l.id).price*l.qty,0),d=Math.min(sub,Math.max(0,parseFloat($('#dc').value)||0)),inv=uid();
+ cart.forEach(l=>{const p=P(l.id),ls=p.price*l.qty,ld=sub?r2(d*ls/sub):0;db.s.push({id:uid(),inv,ts:Date.now(),date:today(),pid:p.id,name:p.name,bc:p.bc,qty:l.qty,price:p.price,disc:ld,total:r2(ls-ld),cost:p.cost});p.qty=r2(p.qty-l.qty)});
+ busy=0;if(save()){cart=[];toast('Sale saved');go('pos')}}
+/* ---------- purchases ---------- */
+V.buy=()=>`<div class="card"><div class="row"><select id="pp" onchange="buyPick()"><option value="">Select product…</option>${db.p.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}<option value="new">➕ New product…</option></select><button class="sm gold" onclick="scan(buyScan)">Scan</button></div>
+ <input id="su" placeholder="Supplier name"><input id="sp" placeholder="Supplier phone / details">
+ <div class="grid2"><input id="bq" type="number" step="any" min="0" placeholder="Quantity" oninput="buyTot()"><input id="bp" type="number" step="any" min="0" placeholder="Purchase price" oninput="buyTot()"></div>
+ <div class="row"><div>Total cost</div><b id="bt">${fmt(0)}</b></div><input id="bd" type="date" value="${today()}"><select id="bs"><option>Paid</option><option>Unpaid</option><option>Partial</option></select><button onclick="buySave()">Save purchase</button></div>
+ <h3>Purchase history</h3><div class="card">${[...db.pu].reverse().slice(0,40).map(x=>`<div class="row"><div>${esc(x.name)} × ${x.qty}<br><small>${x.date} · ${esc(x.sup||'-')} · ${x.status}</small></div><b>${fmt(x.total)}</b></div>`).join('')||'<small>No purchases yet.</small>'}</div>`;
+function buyPick(){const v=$('#pp').value;if(v=='new'){$('#pp').value='';pForm(null,id=>{go('buy');$('#pp').value=id;buyPick()})}else if(v){$('#bp').value=P(v).cost;buyTot()}}
+function buyScan(c){const p=db.p.find(x=>x.bc===c);if(p){$('#pp').value=p.id;buyPick()}else pForm(null,id=>{go('buy');$('#pp').value=id;buyPick()},c)}
+function buyTot(){$('#bt').textContent=fmt(r2((parseFloat($('#bq').value)||0)*(parseFloat($('#bp').value)||0)))}
+function buySave(){const p=P($('#pp').value),q=parseFloat($('#bq').value),pr=parseFloat($('#bp').value),d=$('#bd').value;
+ if(!p)return toast('Select a product');if(!(q>0))return toast('Enter a quantity above zero');if(!(pr>=0)||$('#bp').value==='')return toast('Enter the purchase price');if(!d)return toast('Select a date');
+ db.pu.push({id:uid(),ts:Date.now(),date:d,pid:p.id,name:p.name,bc:p.bc,sup:$('#su').value.trim(),supInfo:$('#sp').value.trim(),qty:q,price:pr,total:r2(q*pr),status:$('#bs').value});
+ p.cost=r2(((p.qty*p.cost)+q*pr)/(p.qty+q));p.qty=r2(p.qty+q);if(save()){toast('Purchase saved. Stock updated.');go('buy')}}
+/* ---------- expenses ---------- */
+V.exp=()=>`<div class="card"><select id="ec">${['Rent','Electricity','Salaries','Transport','Maintenance','Other expenses'].map(c=>`<option>${c}</option>`).join('')}</select><input id="ea" type="number" step="any" min="0" placeholder="Amount (AED)"><input id="ed" type="date" value="${today()}"><input id="en" placeholder="Description"><button onclick="expSave()">Save expense</button></div><h3>Expenses</h3><div class="card">${[...db.e].reverse().slice(0,60).map(x=>rrow({d:x.date,t:x.cat,n:x.note||x.cat,a:x.amt,s:-1,del:['e',x.id]})).join('')||'<small>No expenses yet.</small>'}</div>`;
+function expSave(){const a=parseFloat($('#ea').value),d=$('#ed').value;if(!(a>0))return toast('Enter an amount above zero');if(!d)return toast('Select a date');
+ db.e.push({id:uid(),ts:Date.now(),date:d,cat:$('#ec').value,amt:a,note:$('#en').value.trim()});if(save()){toast('Expense saved');go('exp')}}
+/* ---------- records ---------- */
+V.rec=()=>`<div class="card"><select id="rt" onchange="recDraw()"><option value="">All types</option><option>Sale</option><option>Purchase</option><option>Expense</option><option>Income adj.</option><option>Stock adj.</option></select><div class="grid2"><input id="rf" type="date" onchange="recDraw()"><input id="rto" type="date" onchange="recDraw()"></div><input id="rs" placeholder="Search" oninput="recDraw()"><button class="line" onclick="incForm()">+ Income adjustment</button></div><div class="card" id="rl"></div>`;
+I.rec=()=>recDraw();
+function recDraw(){const t=$('#rt').value,f=$('#rf').value,to=$('#rto').value,s=$('#rs').value.toLowerCase();
+ const l=recs().filter(x=>(!t||x.t==t)&&(!f||x.d>=f)&&(!to||x.d<=to)&&(!s||(x.n+x.t).toLowerCase().includes(s)));
+ $('#rl').innerHTML=l.slice(0,200).map(rrow).join('')||'<small>No records found.</small>'}
+function incForm(){openM(`<h3>Income adjustment</h3><input id="ia" type="number" step="any" min="0" placeholder="Amount (AED)"><input id="id" type="date" value="${today()}"><input id="in" placeholder="Note"><button onclick="incSave()">Save</button><button class="line" onclick="closeM()">Cancel</button>`)}
+function incSave(){const a=parseFloat($('#ia').value);if(!(a>0))return toast('Enter an amount above zero');db.a.push({id:uid(),ts:Date.now(),date:$('#id').value||today(),amt:a,note:$('#in').value.trim()||'Income adjustment'});if(save()){closeM();go('rec')}}
+/* ---------- reports ---------- */
+const RT={complete:'Complete Business Report',purchase:'Purchase Report',sales:'Sales Report',stock:'Stock Inventory Report',expense:'Expense Report',daily:'Daily Report',weekly:'Weekly Report',monthly:'Monthly Report',custom:'Custom Date Range Report',pl:'Profit and Loss Report'};
+V.rep=()=>`<div class="card"><select id="rk">${Object.entries(RT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><small>From (or the day, week or month for daily, weekly, monthly)</small><input id="rf" type="date" value="${today().slice(0,8)}01"><small>To</small><input id="rto" type="date" value="${today()}"><select id="rl"><option value="en">English</option><option value="ar">العربية</option></select><button onclick="repOpen()">Create PDF report</button><small>The report opens in a new tab. Tap Print, then choose "Save as PDF".</small></div>`;
+function repOpen(){let f=$('#rf').value,t=$('#rto').value,k=$('#rk').value;if(!f||(!['daily','weekly','monthly'].includes(k)&&!t))return toast('Select the dates');
+ const a=new Date(f+'T00:00');if(k=='daily')t=f;if(k=='weekly'){const s=new Date(a);s.setDate(a.getDate()-(a.getDay()+6)%7);f=ymd(s);s.setDate(s.getDate()+6);t=ymd(s)}if(k=='monthly'){f=ymd(new Date(a.getFullYear(),a.getMonth(),1));t=ymd(new Date(a.getFullYear(),a.getMonth()+1,0))}
+ if(f>t)return toast('Start date is after end date');const w=window.open('','_blank');if(!w)return toast('Allow pop-ups to open the report');w.document.write(report(k,f,t,$('#rl').value=='ar'));w.document.close()}
+const AR={'Complete Business Report':'تقرير الأعمال الكامل','Purchase Report':'تقرير المشتريات','Sales Report':'تقرير المبيعات','Stock Inventory Report':'تقرير المخزون','Expense Report':'تقرير المصروفات','Daily Report':'تقرير يومي','Weekly Report':'تقرير أسبوعي','Monthly Report':'تقرير شهري','Custom Date Range Report':'تقرير فترة مخصصة','Profit and Loss Report':'تقرير الأرباح والخسائر','Purchases':'المشتريات','Sales':'المبيعات','Stock':'المخزون','Expenses':'المصروفات','Financial Summary':'الملخص المالي','Image':'الصورة','Product':'المنتج','Barcode':'الباركود','Supplier':'المورد','Qty':'الكمية','Price':'السعر','Total':'الإجمالي','Date':'التاريخ','Discount':'الخصم','Cost':'التكلفة','Stock value':'قيمة المخزون','Category':'الفئة','Description':'الوصف','Amount':'المبلغ','Total purchases':'إجمالي المشتريات','Total sales':'إجمالي المبيعات','Total expenses':'إجمالي المصروفات','Cost of goods sold':'تكلفة البضاعة المباعة','Gross profit':'مجمل الربح','Other income':'إيرادات أخرى','Net profit':'صافي الربح','Remaining stock value':'قيمة المخزون المتبقي','Period':'الفترة','Generated':'تاريخ الإنشاء','Page':'صفحة','Print':'طباعة','No records for this period':'لا توجد سجلات لهذه الفترة','Your Business. Your Control.':'عملك. تحكمك.','Expenses by category':'المصروفات حسب الفئة'};
+function report(k,f,t,ar){const tr=s=>ar?(AR[s]||s):s,c=calc(f,t),all=['complete','daily','weekly','monthly','custom'].includes(k);
+ const th=a=>'<tr>'+a.map(x=>`<th>${tr(x)}</th>`).join('')+'</tr>',td=(...a)=>'<tr>'+a.map(x=>`<td>${x}</td>`).join('')+'</tr>';
+ const im=id=>{const p=P(id);return p&&p.img?`<img src="${p.img}">`:'<i class="ph"></i>'};
+ const sec=(h,hd,rows,tot)=>`<h2>${tr(h)}</h2><table>${th(hd)}${rows||`<tr><td colspan="${hd.length}" class="c">${tr('No records for this period')}</td></tr>`}${rows?`<tr class="tot"><td colspan="${hd.length-1}">${tr('Total')}</td><td>${tot}</td></tr>`:''}</table>`;
+ const pur=()=>sec('Purchases',['Image','Product','Barcode','Supplier','Qty','Price','Total','Date'],c.pu.map(x=>td(im(x.pid),esc(x.name),esc(x.bc),esc(x.sup),x.qty,fmt(x.price),fmt(x.total),x.date)).join(''),fmt(c.purch));
+ const sal=()=>sec('Sales',['Image','Product','Barcode','Qty','Price','Discount','Total','Date'],c.s.map(x=>td(im(x.pid),esc(x.name),esc(x.bc),x.qty,fmt(x.price),fmt(x.disc),fmt(x.total),x.date)).join(''),fmt(c.sales));
+ const stk=()=>sec('Stock',['Image','Product','Barcode','Cost','Price','Qty','Stock value'],db.p.map(p=>td(im(p.id),esc(p.name),esc(p.bc),fmt(p.cost),fmt(p.price),p.qty+' '+esc(p.unit),fmt(p.qty*p.cost))).join(''),fmt(c.stockVal));
+ const exs=()=>sec('Expenses',['Category','Description','Date','Amount'],c.e.map(x=>td(esc(x.cat),esc(x.note),x.date,fmt(x.amt))).join(''),fmt(c.exp));
+ const cats={};c.e.forEach(x=>cats[x.cat]=(cats[x.cat]||0)+x.amt);
+ const sm=()=>`<h2>${tr('Financial Summary')}</h2><table>${[['Total purchases',c.purch],['Total sales',c.sales],['Cost of goods sold',c.cogs],['Gross profit',c.gross],['Other income',c.inc],['Total expenses',c.exp],['Net profit',c.net],['Remaining stock value',c.stockVal]].map(([l,v])=>td(tr(l),`<b>${fmt(v)}</b>`)).join('')}</table>`;
+ const body=k=='purchase'?pur():k=='sales'?sal():k=='stock'?stk():k=='expense'?exs():k=='pl'?sm()+`<h2>${tr('Expenses by category')}</h2><table>${Object.entries(cats).map(([a,b])=>td(esc(a),fmt(b))).join('')}</table>`:pur()+sal()+stk()+exs()+sm();
+ const nm=esc(db.set.name||'HISABMART');
+ return `<!DOCTYPE html><html dir="${ar?'rtl':'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${nm} - ${tr(RT[k])}</title><style>
+ @page{size:A4;margin:14mm 10mm 16mm;@bottom-center{content:"${tr('Page')} " counter(page) " / " counter(pages);font:10px sans-serif;color:#104C3A}}
+ body{font:12px system-ui,'Segoe UI',Tahoma,sans-serif;color:#17201c;margin:0}
+ .hd{background:#104C3A;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;border-bottom:4px solid #D6AC55;-webkit-print-color-adjust:exact;print-color-adjust:exact}.hd svg{width:52px;height:52px}.hd b{font-size:22px;letter-spacing:1px}.hd small{display:block;color:#D6AC55}
+ h1{color:#104C3A;margin:12px 0 2px;font-size:19px}h2{color:#104C3A;border-bottom:2px solid #D6AC55;padding-bottom:3px;margin:18px 0 6px;font-size:15px}.meta{color:#555;margin-bottom:6px}
+ table{width:100%;border-collapse:collapse}th{background:#104C3A;color:#fff;padding:5px;text-align:start;-webkit-print-color-adjust:exact;print-color-adjust:exact}td{padding:4px 5px;border-bottom:1px solid #ddd;vertical-align:middle}tr{page-break-inside:avoid}tr:nth-child(even) td{background:#f6f8f6}
+ .tot td{font-weight:700;background:#fbf4e3!important;border-top:2px solid #D6AC55}.c{text-align:center;color:#777}td img,.ph{width:34px;height:34px;object-fit:cover;border-radius:4px;display:block;background:#e8eee9}
+ button{position:fixed;top:8px;inset-inline-end:8px;padding:10px 16px;background:#D6AC55;border:0;border-radius:8px;font-weight:700}@media print{button{display:none}}</style></head><body>
+ <button onclick="print()">${tr('Print')}</button><div class="hd">${LOGO}<div><b>${nm}</b><small>${tr('Your Business. Your Control.')}</small></div></div>
+ <h1>${tr(RT[k])}</h1><div class="meta">${tr('Period')}: ${f} → ${t} &nbsp;|&nbsp; ${tr('Generated')}: ${new Date().toLocaleString()}</div>${body}
+ ${all||k=='pl'?'<p style="color:#555;margin-top:10px">Net profit = Gross profit (sales − cost of goods sold) + other income − expenses. Purchases are stock until sold, so they are not deducted twice.</p>':''}</body></html>`}
+/* ---------- settings ---------- */
+V.set=()=>`<div class="card"><h3>Business</h3><input id="sn" value="${esc(db.set.name)}" placeholder="Business name"><input id="sk" type="password" inputmode="numeric" placeholder="App PIN (leave empty for none)" value="${esc(db.set.pin)}"><button onclick="setSave()">Save settings</button></div>
+ <div class="card"><h3>Backup and restore</h3><button onclick="backup()">Download full backup</button><label class="btn" style="display:block;text-align:center">Restore from backup<input hidden type="file" accept=".json,application/json" onchange="restore(this)"></label><small>Data is kept in this browser on this device. Download a backup regularly and before clearing browser data.</small></div>`;
+function setSave(){db.set.name=$('#sn').value.trim()||'HISABMART';db.set.pin=$('#sk').value.trim();if(save()){$('#bn').textContent=db.set.name;toast('Settings saved')}}
+function backup(){const b=new Blob([JSON.stringify(db)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='hisabmart-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
+function restore(inp){const f=inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!['p','pu','s','e','a'].every(k=>Array.isArray(d[k])))throw 0;d.sa=d.sa||[];d.set=d.set||{name:'HISABMART',pin:''};
+ if(!confirm(`Restore ${d.p.length} products, ${d.s.length} sales lines and ${d.pu.length} purchases? Current data will be replaced.`))return;backup();db=d;save();toast('Backup restored');go('dash')}catch(e){toast('This is not a valid HISABMART backup file')}};fr.readAsText(f)}
+/* ---------- start ---------- */
+$('#lg').innerHTML=LOGO;$('#lg').firstChild.setAttribute('width',38);$('#bn').textContent=db.set.name||'HISABMART';
+document.head.insertAdjacentHTML('beforeend',`<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(LOGO)}"><link rel="apple-touch-icon" href="data:image/svg+xml,${encodeURIComponent(LOGO)}">`);
+if(db.set.pin){const l=$('#lock');l.style.display='flex';l.innerHTML=LOGO+'<h2>HISABMART</h2><small>Your Business. Your Control.</small><input id="lp" type="password" inputmode="numeric" placeholder="Enter PIN" oninput="if(this.value==db.set.pin)$(\'#lock\').style.display=\'none\'">'}
+if(db.imported){toast(`Imported ${db.imported} entries from Daily Hisab`);delete db.imported;save()}
+go('dash');
+</script></body></html>
